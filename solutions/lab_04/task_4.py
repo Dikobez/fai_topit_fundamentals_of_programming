@@ -19,7 +19,7 @@ class Submission:
         if self.attempt <= 0:
             raise ValueError("Номер попытки должен быть положительным")
         if not (0 <= self.score <= 100):
-            raise ValueError("Результат должен находится в диапазоне от 0 до 100")
+            raise ValueError("Результат должен находиться в диапазоне от 0 до 100")
 
 
 class Student:
