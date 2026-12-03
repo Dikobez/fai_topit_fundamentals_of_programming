@@ -96,7 +96,7 @@ next(it2)=8 -> it1.current=11, it2.current=11
 | **4** | `next(it2)` | `5` | `8` | **`8`** | `it2` вернул `5` и тоже перешёл к `8`. |
 | **5** | `next(it1)` | `8` | **`11`** | `8` | `it1` вернул `8` и достиг границы `11` (исчерпан). |
 | **6** | `next(it2)` | `8` | `11` | **`11`** | `it2` вернул `8` и достиг границы `11` (исчерпан). |
-| **7** | `next(it1)` / `next(it2)` | `StopIteration` | `11` | `11` | Условие `11 >= 11` истинно — оба итератора завершают работу. |
+| **7** | `next(it1)` / `next(it2)` | `StopIteration` | `11` | `11` | Условие `11 >= 11` истинно - оба итератора завершают работу. |
 
 ### Практическое расширение
 
@@ -360,20 +360,164 @@ Submission(student_id='S003', laboratory_id='lab_01', attempt=1, score=81.4, com
 
 ## Задание 5. Расширяемый журнал учебного курса
 
-### Иерархия событий
+### mermaid-диаграмма классов:
+
+```mermaid
+classDiagram
+    class CourseEvent {
+        <<abstract>>
+        +datetime created_at
+        +student_id()* str
+        +describe()* str
+    }
+
+    class SubmissionEvent {
+        +Submission submission
+        +student_id() str
+        +describe() str
+    }
+
+    class AttendanceEvent {
+        -_student_id: str
+        +str lesson_topic
+        +bool present
+        +student_id() str
+        +describe() str
+    }
+
+    class CommentEvent {
+        -_student_id: str
+        +str author
+        +str text
+        +student_id() str
+        +describe() str
+    }
+
+    class DeadlineEvent {
+        -_student_id: str
+        +str laboratory_id
+        +str due_date
+        +student_id() str
+        +describe() str
+    }
+
+    class CourseJournal {
+        -_events: list~CourseEvent~
+        +add_event(event: CourseEvent) None
+        +events_for_student(student_id: str) Iterator~CourseEvent~
+        +events_by_type(event_type: type~CourseEvent~) Iterator~CourseEvent~
+        +summary() dict~str, int~
+        +__len__() int
+        +__iter__() Iterator~CourseEvent~
+        +__getitem__(index: int | slice) CourseEvent | CourseJournal
+        +__str__() str
+        +__repr__() str
+    }
+
+    class ScoreView {
+        -_events: Iterable~CourseEvent~
+        +__iter__() Iterator~float~
+    }
+
+    class FilteredJournalView {
+        -_events: Iterable~CourseEvent~
+        -_predicate: Callable
+        +__iter__() Iterator~CourseEvent~
+    }
+
+    class Submission {
+        +str student_id
+        +str laboratory_id
+        +int attempt
+        +float score
+        +str comment
+    }
+
+    CourseEvent <|-- SubmissionEvent
+    CourseEvent <|-- AttendanceEvent
+    CourseEvent <|-- CommentEvent
+    CourseEvent <|-- DeadlineEvent
+
+    SubmissionEvent *-- Submission : содержит
+    CourseJournal o-- CourseEvent : хранит
+    ScoreView ..> CourseJournal : читает лениво
+    FilteredJournalView ..> CourseJournal : фильтрует лениво
+```
+
+### Механизмы решения: 
+
+|Механизм | Где применён | Причина выбора и преимущества |
+|:---|:---|:---|
+| Наследование (через ABC) | Иерархия событий: CourseEvent -> SubmissionEvent, AttendanceEvent, CommentEvent, DeadlineEvent | Гарантирует единый контракт (student_id и describe()) на уровне языка. Позволяет добавлять новые типы событий (например, DeadlineEvent) без изменения кода журнала и функции render_timeline() |
+| Композиция | SubmissionEvent (оборачивает Submission), CourseJournal (инкапсулирует список _events), ScoreView и FilteredJournalView (ссылаются на источник событий) | Позволяет объединять независимые сущности ("имеет" вместо "является") и скрывать внутренние изменяемые структуры. Журнал контролирует добавление элементов через add_event() и не отдает наружу прямой доступ к _events |
+| Протоколы Python (Duck Typing) | CourseJournal (__len__, __iter__, __getitem__), ScoreView и FilteredJournalView (__iter__), render_timeline(events) | Интегрирует пользовательские классы со встроенными инструментами языка (len(), for, срезы [:], sum(), max(), list()). Функция render_timeline() работает с любым объектом Iterable[CourseEvent] без проверки типов через isinstance |
 
 
-### Класс `CourseJournal`
+### Результаты проверки демонстрационного сценария
+В блоке if __name__ == "__main__": проверена работа всех компонентов:
 
+* Созданы 3 студента (S001, S002, S003), 4 сдачи работ, включая две последовательные попытки по lab_01 для студента S001, и 11 событий четырёх типов:
+```
+--- Полная временная шкала ---
+[2026-12-03 17:51] Студент S001 присутствовал на занятии «Протокол итерации»
+[2026-12-03 17:51] Студент S002 пропустил занятие «Протокол итерации»
+[2026-12-03 17:51] Студент S003 присутствовал на занятии «Протокол итерации»
+[2026-12-03 17:51] Напоминание для S001: дедлайн по lab_01 - 2026-10-15
+[2026-12-03 17:51] Студент S001 сдал lab_01 (попытка 1): 68.0 баллов
+[2026-12-03 17:51]Комментарий для S001 Преподаватель: «Обратите внимание на StopIteration»
+[2026-12-03 17:51] Студент S001 сдал lab_01 (попытка 2): 92.5 баллов
+[2026-12-03 17:51] Студент S002 сдал lab_01 (попытка 1): 85.0 баллов
+[2026-12-03 17:51] Студент S002 присутствовал на занятии «Генераторы и конвейеры»
+[2026-12-03 17:51] Студент S003 сдал lab_02 (попытка 1): 96.0 баллов
+[2026-12-03 17:51]Комментарий для S003 Ассистент: «Хорошая реализация ленивого фильтра»
+```
 
-### Полиморфная обработка
+* Проверены строковые представления, подсчёт количества и агрегация (summary):
+```
+--- Общая информация о журнале ---
+str: Журнал курса (событий: 11)
+repr: CourseJournal(events_count=11)
+Всего событий (len): 11
+Сводка по типам (summary): {'AttendanceEvent': 4, 'DeadlineEvent': 1, 'SubmissionEvent': 4, 'CommentEvent': 2}
+```
+  
+* Проверена работа среза journal[1:4] (возвращает новый независимый объект CourseJournal длиной 3):
+```
+--- Срез журнала journal[1:4] ---
+Тип среза: CourseJournal, длина: 3
+[2026-12-03 17:51] Студент S002 пропустил занятие «Протокол итерации»
+[2026-12-03 17:51] Студент S003 присутствовал на занятии «Протокол итерации»
+[2026-12-03 17:51] Напоминание для S001: дедлайн по lab_01 - 2026-10-15
+```
 
+* Проверена ленивая фильтрация через генераторы events_for_student() и events_by_type():
+```
+--- События студента S001 ---
+[2026-12-03 17:51] Студент S001 присутствовал на занятии «Протокол итерации»
+[2026-12-03 17:51] Напоминание для S001: дедлайн по lab_01 - 2026-10-15
+[2026-12-03 17:51] Студент S001 сдал lab_01 (попытка 1): 68.0 баллов
+[2026-12-03 17:51] Комментарий для S001 Преподаватель: «Обратите внимание на StopIteration»
+[2026-12-03 17:51] Студент S001 сдал lab_01 (попытка 2): 92.5 баллов
 
-### Пользовательский протокол
+--- Только события посещаемости ---
+Найдено записей о посещаемости: 4
+```
 
+* Проверен многократный обход представлений ScoreView (list, sum, max подряд) и FilteredJournalView (фильтрация по обычной функции и lambda):
+```
+  --- Статистика оценок через ScoreView ---
+Все оценки: [68.0, 92.5, 85.0, 96.0]
+Средний балл: 85.38, Максимальный балл: 96.0
 
-### Демонстрационный сценарий
+--- Фильтрация пропусков занятий (именованная функция) ---
+Проход 1: ['S002']
+Проход 2 (повторный): [2026-12-03 17:51] Студент S002 пропустил занятие «Протокол итерации»
 
-
-
-### Практическое расширение
+--- Фильтрация событий S003 (lambda) ---
+[2026-12-03 17:51] Студент S003 присутствовал на занятии «Протокол итерации»
+[2026-12-03 17:51] Студент S003 сдал lab_02 (попытка 1): 96.0 баллов
+[2026-12-03 17:51]Комментарий для S003 Ассистент: «Хорошая реализация ленивого фильтра»
+```
+  
+### Итоговый вывод о связи Python Data Model со встроенными операциями языка
+Объектная модель данных Python (Python Data Model) позволяет связывать пользовательские классы со встроенными возможностями языка через специальные (dunder) методы. Когда класс реализует нужные протоколы - __len__, __iter__, __getitem__ - он начинает работать со стандартными конструкциями (len(), циклами for, срезами [:], функциями sum(), max(), list()) точно так же, как встроенные списки или кортежи, сохраняя при этом собственную логику и защиту данных.
