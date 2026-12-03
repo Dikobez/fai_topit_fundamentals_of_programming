@@ -3,13 +3,15 @@ from dataclasses import dataclass
 
 @dataclass()
 class Submission:
+    """Одна сданная лабораторная работа"""
     student_id: str
     laboratory_id: str
     attempt: int
     score: float
     comment: str = ""
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
+        """Проверяет инварианты после инициализации объекта"""
         if self.student_id == "":
             raise ValueError("Идентификатор студента не может быть пустым")
         if self.laboratory_id == "":
@@ -21,7 +23,9 @@ class Submission:
 
 
 class Student:
-    def __init__(self, student_id: str, name: str):
+    """Студент курса"""
+    def __init__(self, student_id: str, name: str) -> None:
+        """Инициализирует студента"""
         if student_id == "":
             raise ValueError("Идентификатор студента не может быть пустым")
         self.student_id = student_id
@@ -30,10 +34,12 @@ class Student:
 
     @property
     def submissions(self):
+        """Возвращает кортеж работ студента (только для чтения)"""
         return tuple(self._submissions)
 
     @property
     def average_score(self) -> float:
+        """Вычисляет средний балл по всем работам студента"""
         if not self._submissions:
             return 0.0
         scores = [sub.score for sub in self._submissions]
@@ -41,6 +47,7 @@ class Student:
 
     @classmethod
     def from_full_name(cls, student_id: str, full_name: str) -> "Student":
+        """Альтернативный конструктор, очищающий имя от лишних пробелов"""
         if student_id.strip() == "":
             raise ValueError("Идентификатор студента не может быть пустым")
         cleaned_name = " ".join(full_name.split())
@@ -48,71 +55,87 @@ class Student:
 
     @staticmethod
     def is_valid_id(student_id: str) -> bool:
+        """Проверяет корректность идентификатора студента"""
         return isinstance(student_id, str) and bool(student_id.strip())
 
     def sorted_submissions(self, by_attempt: bool = True) -> list["Submission"]:
+        """Возвращает отсортированный список работ без изменения внутреннего порядка"""
         if by_attempt:
             return sorted(self._submissions, key=lambda x: (x.attempt, x.score))
         else:
             return sorted(self._submissions, key=lambda x: (x.score, x.attempt))
 
-    def add_submission(self, submission: "Submission"):
+    def add_submission(self, submission: "Submission") -> None:
+        """Добавляет работу в список студента"""
         if submission.student_id != self.student_id:
             raise ValueError(f'Работа принадлежит студенту {submission.student_id} а не {self.student_id}')
         self._submissions.append(submission)
 
     def best_score(self, laboratory_id: str) -> float:
+        """Возвращает лучший балл по конкретной лабораторной работе"""
         scores = [sub.score for sub in self._submissions if sub.laboratory_id == laboratory_id]
         return max(scores) if scores else 0.0
 
     def __len__(self) -> int:
+        """Количество работ студента"""
         return len(self._submissions)
 
     def __iter__(self):
+        """Итератор по работам студента"""
         return iter(self._submissions)
 
     def __str__(self) -> str:
+        """Строковое представление студента"""
         return f"{self.name} ({self.student_id}) - попыток: {len(self)}, средний балл: {self.average_score:.1f}"
 
     def __repr__(self) -> str:
+        """Однозначное отладочное преставление студента"""
         return f"Student(student_id={self.student_id!r}, name={self.name!r})"
 
 
 class Course:
-    def __init__(self):
+    """Курс, хранящий зарегистрированных студентов"""
+    def __init__(self) -> None:
+        """Инициализирует пустой курс"""
         self._students = {}  # student_id: Student
 
-    def add_student(self, student):
+    def add_student(self, student) -> None:
+        """Регистрирует студента на курсе"""
         if student.student_id in self._students:
             raise ValueError("Студенты не могут повторяться")
         self._students[student.student_id] = student
 
-    def get_student(self, student_id):
+    def get_student(self, student_id) -> Student:
+        """Возвращает студента по идентификатору"""
         if student_id not in self._students:
             raise ValueError("Студент не найден")
         return self._students[student_id]
 
-    def submit(self, submission):
+    def submit(self, submission) -> None:
+        """Обрабатывает сдачу работы через курс"""
         student = self.get_student(submission.student_id)
         student.add_submission(submission)
 
     def top_students(self, limit: int = 3):
+        """Возвращает топ-N студентов по среднему баллу"""
         sort_stud = sorted(self._students.values(), key=lambda x: x.average_score,
                            reverse=True)  # sorted создает новый список, не меняя исходный словарь
         return sort_stud[:limit]
 
-    def __contains__(self, student_id):
+    def __contains__(self, student_id) -> bool:
+        """Проверяет, зарегистрирован ли студент на курсе"""
         return student_id in self._students
 
-    def __len__(self):
+    def __len__(self) -> int:
+        """Возвращает количество зарегистрированных студентов"""
         return len(self._students)
 
     def __iter__(self):
+        """Возвращает итератор по студентам курса"""
         return iter(self._students.values())
 
 
 if __name__ == "__main__":
-
     # Создаём курс
     course = Course()
 
