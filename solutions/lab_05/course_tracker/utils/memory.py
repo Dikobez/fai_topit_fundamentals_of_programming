@@ -44,7 +44,7 @@ def ensure_tracemalloc_started() -> None:
 def collect_memory_snapshot(service: CourseService) -> MemorySnapshot:
     """Собирает счётчики сущностей, размеры коллекций и метрики tracemalloc."""
     ensure_tracemalloc_started()
-    current, peak = tracemalloc.get_tracemalloc_memory()
+    current, peak = tracemalloc.get_traced_memory()
 
     collections_bytes = {
         "students": sys.getsizeof(service.students),
