@@ -1,0 +1,13 @@
+{
+  "students": [
+    {
+      "student_id": "I255",
+      "name": "gd",
+      "group": "dh",
+      "is_active": true
+    }
+  ],
+  "labs": [],
+  "records": [],
+  "journal": []
+}
